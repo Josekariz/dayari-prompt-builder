@@ -1,24 +1,44 @@
 export interface PromptFields {
   productName: string;
   dayariUrl: string;
-  source1: string;
-  source2: string;
+  source1?: string;
+  source2?: string;
 }
 
-const FALLBACK = "[]";
+// Plain English, not a bracket/placeholder-shaped token. "[]" or "[none]"
+// reads to an LLM as an unfilled template slot and invites it to echo a
+// similar bracketed placeholder back into the output (e.g. "[Insert link
+// here]"). A full sentence can't be mistaken for a slot to fill in.
+const MISSING_SOURCE = "Not provided by the editor for this run.";
+const MISSING_REQUIRED = "Not provided — flag as missing input under Reviewer Notes.";
 
-function clean(value: string): string {
+// Accepts string | undefined | null so a bad payload (missing key, explicit
+// null from a form, etc.) can never throw here — worst case it degrades to
+// the fallback text instead of crashing the request.
+function clean(value: string | undefined | null, fallback: string): string {
+  if (typeof value !== "string") return fallback;
   const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : FALLBACK;
+  return trimmed.length > 0 ? trimmed : fallback;
 }
 
 export function buildPrompt(fields: PromptFields): string {
-  const productName = clean(fields.productName);
-  const dayariUrl = clean(fields.dayariUrl);
-  const source1 = clean(fields.source1);
-  const source2 = clean(fields.source2);
+  const productName = clean(fields.productName, MISSING_REQUIRED);
+  const dayariUrl = clean(fields.dayariUrl, MISSING_REQUIRED);
+  const source1 = clean(fields.source1, MISSING_SOURCE);
+  const source2 = clean(fields.source2, MISSING_SOURCE);
 
   return `EXECUTE THE ENTIRE PROMPT BELOW RIGHT NOW for the product specified in Section 0. Do not summarize what you received, do not ask what to do with it, and do not treat this as a document to review — go straight to producing the full output per Section 4.
+
+<hard_constraints>
+ABSOLUTE CONSTRAINTS — APPLY TO EVERY FIELD YOU GENERATE, NO EXCEPTIONS:
+- NEVER write price, "KES", "cheap," "sale," "discount," or "offer" anywhere in public content.
+- NEVER claim free delivery, same-day delivery, official distributor status, or lifetime warranty unless explicitly provided in Section 0.
+- NEVER mention competitor names, source website names, or legacy store names (Almiria, AlmiriaTechstore, Techshop, Tech Shop, Techstore, Tech Store).
+- NEVER change or suggest changing the URL slug/permalink.
+- NEVER use placeholder text like "[Insert specs here]" or "[details]" — extract the real value from the sources or mark it "Needs confirmation." A gap must always be visible, never implied.
+- NEVER pad content with generic filler to hit a length target. Every sentence must carry a specific, verifiable fact.
+These rules override any instinct to shorten, simplify, or soften a section for the sake of brevity.
+</hard_constraints>
 
 ---
 
@@ -53,6 +73,11 @@ External Source 1:
 ${source1}
 External Source 2:
 ${source2}
+If either source above reads "Not provided by the editor for this run," do not
+treat it as a broken link or invent a placeholder for it — proceed using
+whichever source is available. If neither source is available, rely only on
+the product name, Dayari URL, and general knowledge of the product category,
+and flag every specification as "Needs confirmation" rather than guessing.
 
 C. Optional Supervisor Note
 [PASTE SPECIAL INSTRUCTIONS HERE IF ANY. LEAVE BLANK IF NONE.]
@@ -211,122 +236,49 @@ Compatibility and installation context where supported
 
 2. PRODUCT IDENTITY VERIFICATION — MUST COMPLETE BEFORE WRITING
 Before creating any public product content, verify whether the supplied product name, Dayari URL, and external sources refer to the same product.
-Check:
-Product name
-Current Dayari URL
-URL slug
-Visible product title on Dayari page
-Visible product image on Dayari page, if available
-Brand
-Model number
-Product type
-Product category
-External Source 1
-External Source 2
+Check brand, model, product type, and category across: product name, current Dayari URL/slug, visible title/image on the Dayari page if available, External Source 1, External Source 2.
 
 2.1 Product Name Clean-Up Rule
 If the provided product name appears to be a URL slug, clean it into a human-readable product name before using it in the final content.
 Example:
-Bad input:
-Fanvil-x6u-6-line-ultra-elegant-gigabit
-Better product name:
-Fanvil X6U Enterprise IP Phone
+Bad input: Fanvil-x6u-6-line-ultra-elegant-gigabit
+Better product name: Fanvil X6U Enterprise IP Phone
 Do not change the actual URL slug. Only clean the visible product title or content title suggestion where appropriate.
 If unsure, flag the cleaned title under Reviewer Notes for supervisor confirmation.
 
-2.2 High-Risk Product Identity Conflict
-If there is a mismatch, stop and flag it before writing public content.
-Examples of high-risk conflicts:
-Product name says IP phone but URL says USB camera
-Product name says CCTV camera but source links describe an access control terminal
-URL slug shows a different model from the product title
-Image shows a different product
-Category does not match product type
-External references belong to different models
-Brand and model do not match
-Existing content describes a different item
-Page contains another shop’s identity
-If a serious mismatch is found, label it clearly:
-HIGH RISK PRODUCT IDENTITY CONFLICT
-Then provide:
-Product name provided:
-Dayari URL provided:
-URL slug observed:
-Product identity found on Dayari page:
-Product identity found from External Source 1:
-Product identity found from External Source 2:
-Conflict detected:
-Why this is dangerous:
-Recommended supervisor action:
-Whether public content writing should continue:
-If the conflict is serious, do not create the final public product description. Create only a supervisor review note explaining what must be corrected first.
-If the product identity is reasonably consistent, continue with the full product-page rewrite.
+2.2 IDENTITY CHECK (COMPACT)
+Compare product name, Dayari URL, and both external sources for brand/model/type match.
+If they agree: output one line — "Identity confirmed: [Brand] [Model] [Type]."
+If they conflict: output "HIGH RISK IDENTITY CONFLICT" followed by a compact explanation covering only:
+- What conflicts (e.g., name says X, source says Y)
+- Why this is dangerous to publish
+- Recommended supervisor action
+Then stop before writing public content — do not produce the full product-page package for a high-risk conflict.
+If the naming is close but not identical across sources (e.g., a minor model-suffix variation) and the official/manufacturer source confirms the core model, output: "Medium risk — source naming inconsistency: [detail]" and continue with the rewrite.
+Do not produce a long field-by-field verification table when identity is confirmed — the one-line confirmation is sufficient.
 
-2.3 Source Name Mismatch Rule
-If an external source URL slug, page title, image alt text, or heading uses a slightly different model name from the product being fixed, compare the visible page content against the official/manufacturer source.
-If the official source confirms the product model and the external source content also mostly matches, mark the issue as:
-Medium Risk — Source Naming Inconsistency
-Do not treat it as fully safe without noting it.
-If the external source appears to describe a genuinely different model, mark it as:
-High Risk Product Identity Conflict
-Then stop before writing public content.
-
-2.4 External Source Error Rule
-If the editor accidentally places a Dayari URL inside External Source 1 or External Source 2, treat it as an input error and flag it under Product Identity Verification and Reviewer Notes.
-External Source 1 and External Source 2 must be non-Dayari references unless the supervisor explicitly says there are no external sources available.
+2.3 External Source Error Rule
+If the editor accidentally places a Dayari URL inside External Source 1 or External Source 2, flag it as an input error in one line under the Identity Check output. External Source 1 and External Source 2 must be non-Dayari references unless the supervisor explicitly says there are no external sources available.
 
 3. RESEARCH RULES
 Use the Dayari product URL as the page being fixed.
-Use External Source 1 and External Source 2 for research only.
-Where possible, prioritize source reliability in this order:
-Manufacturer or official brand website
-Official datasheet, manual, or product brochure
-Reputable distributor page
-Reliable ecommerce page with clear specifications
-Other supporting sources only for cross-checking
-Do not copy source wording.
-Do not mention source websites in the public Dayari content.
-Use the sources to verify:
-Correct brand
-Correct model
-Product type
-Technical specifications
-Features
-Use cases
-Compatibility
-Accessories
-Installation/configuration requirements
-Buyer questions
-Category fit
-If the two external sources disagree, do not guess. Flag the disagreement under Reviewer Notes.
+Use External Source 1 and External Source 2 for research only, prioritized in this order: manufacturer/official brand site, official datasheet/manual/brochure, reputable distributor page, reliable ecommerce page with clear specifications.
+Do not copy source wording. Do not mention source websites in the public Dayari content.
+Use the sources to verify: brand, model, product type, technical specifications, features, use cases, compatibility, accessories, installation/configuration requirements, buyer questions, category fit.
+If the two external sources disagree on a material fact, do not guess — flag the disagreement under Reviewer Notes in one line.
 
-3.1 Current Dayari Page Problem Detector
-When reviewing the current Dayari product page, identify and separate WooCommerce commercial elements from editable product-description content.
-WooCommerce price display, cart buttons, SKU display, and payment widgets may appear on the live page, but do not copy price or promotional commercial wording into the rewritten product description.
-Flag the following if they appear in the product body, old content, or source content:
-“Sale”
-“Best price”
-“Discounted”
-“Offer”
-“Cheap”
-Exact price mentions
-Same-day delivery claims
-Free delivery claims
-Official warranty claims
-Guaranteed claims
-Price-match claims
-Unsupported availability claims
-Unsupported installation claims
-If these claims are not verified by the supervisor, remove them from public copy and place them under Reviewer Notes as Needs confirmation.
+3.1 CONTAMINATION SCAN (COMPACT)
+Scan the current Dayari page/source content for: legacy store names (Almiria, Techshop, etc.), external shop/competitor names, external phone/email/address, price or promotional pricing wording ("sale," "best price," "cheap," "discount," exact price), unsupported delivery/warranty/availability/installation claims.
+Output findings as single-line flags in the format: "Issue: [what] → Fix: [what was removed/changed] → Reviewer: [needs confirmation, if applicable]."
+If nothing is found, output one line: "No major contamination detected from the reviewed inputs."
+Do not expand this into a multi-field audit table when the scan is clean.
 
 3.2 Final Output Packaging And Page Layout Rules
 The final output must be easy for a beginner editor to follow from top to bottom without confusion.
 For one product, output the complete result as one continuous product-page package.
-Do not split one product’s output into separate mini-documents, separate messages, separate files, or scattered sections unless the supervisor specifically requests it.
+Do not split one product's output into separate mini-documents, separate messages, separate files, or scattered sections unless the supervisor specifically requests it.
 The output for one product must remain in this order:
-Admin / Supervisor Warning
-Product Identity Verification
-Contamination and Risk Check
+Pre-Flight Check (Admin Warning + Identity Check + Contamination Scan, combined)
 WordPress Product Title Field
 WordPress Short Description Field
 WordPress Main Product Description Field
@@ -343,9 +295,7 @@ Final Product Page Quality Score
 Final Supervisor Notes
 Each section must have a clear heading.
 Each copy/paste field must clearly say where it goes in WordPress/WooCommerce.
-Do not sacrifice quality to make the output shorter.
-Do not remove important compliance, SEO, AI visibility, or reviewer sections for the sake of simplicity.
-Simplicity means the output must be organized, readable, and easy to follow — not thin, shallow, or incomplete.
+Do not sacrifice quality to make the output shorter — but keep the diagnostic sections (Identity Check, Contamination Scan, compliance checks) as compact single-line flags rather than expanded field-by-field tables whenever the result is clean/confirmed. Reserve full generative depth for the public-facing content fields (Title, Short Description, Main Description, SEO Title, Meta Description, FAQs). This split exists because your output budget is limited — every token spent restating "confirmed, no issue" is a token not spent on buyer-facing content.
 If the final output is being prepared as a Word document, PDF, training manual, workbook, or downloadable file:
 One product must fit as one complete product package.
 Each new product must start on a new page.
@@ -386,80 +336,47 @@ Keep the final response structured as one complete, scrollable product-page pack
 Quality and simplicity must both be preserved.
 
 4. OUTPUT FORMAT REQUIRED
+
+<hard_constraints_reminder>
+Before writing any field below: no price, no unverified claims, no competitor/source names, no placeholder text, no filler sentences. Every fact must be real or flagged "Needs confirmation."
+</hard_constraints_reminder>
+
+<output_budget>
+Your completion length is limited. Buyer-facing content (4.4 Title, 4.5 Short
+Description, 4.6 Long Description, 4.7 SEO Title, 4.8 Meta Description, 4.10
+Specification Table) is the priority and must always be written in full —
+never shorten these to save space.
+Diagnostic and admin sections (4.1 Pre-Flight Check, 4.14–4.17) must stay in
+the compact table/single-line formats specified below. Do not expand them
+into prose paragraphs even if a check fails — state the failure in one row,
+add detail only in the "Reason" column.
+If you sense you are running low on remaining output length, apply this
+priority order: complete 4.4–4.6 and 4.10 in full first; compress 4.9, 4.11,
+4.12, and 4.13 to their minimum useful form (shortest valid entries, no
+extra commentary); keep 4.14–4.17 to their exact table formats. Never stop
+mid-sentence or mid-field — if a field must be cut short, finish that field
+at a shorter but complete length, then move on. Section 4.17 (Final
+Supervisor Notes) must always be present, even if reduced to one line per
+field.
+</output_budget>
+
 Produce the final answer as one complete, continuous product-page package using the following structure.
 For multiple products, create a separate complete package for each product and start each product on a new page if the output is being prepared as a document.
+Handle only one product per response. If several products are requested at once, complete the first product's full package, then stop and confirm before starting the next — this protects output budget and keeps every field, including 4.17, from being cut short.
 
-4.1 ADMIN / SUPERVISOR WARNING — DO NOT COPY TO PUBLIC PAGE
+4.1 PRE-FLIGHT CHECK — DO NOT COPY TO PUBLIC PAGE
+Combine the admin warning, identity check, and contamination scan into one compact block, in this exact order:
+
 Start with this exact warning:
 “INTERNAL WARNING: Do not change the existing product URL slug/permalink unless a senior reviewer approves and a proper redirect plan is in place. Do not edit price, tax, stock, SKU, product type, payment settings, shipping settings, or checkout settings unless specifically assigned. This warning is for the editor only and must not be copied into the public product description.”
-Then add:
-Existing URL reviewed:
-Current slug status:
-Any URL risk noticed:
-Whether senior review is needed:
 
-4.2 PRODUCT IDENTITY VERIFICATION
-Provide:
-Product name provided:
-Clean product name suggested:
-Dayari URL reviewed:
-External Source 1 reviewed:
-External Source 2 reviewed:
-Brand identified:
-Model identified:
-Product type identified:
-Product category fit:
-Identity match result:
-Source naming consistency:
-Risk level:
-Supervisor action needed:
-Risk levels:
-Low risk: identity is consistent
-Medium risk: minor missing information or naming inconsistency
-High risk: serious mismatch or unsafe to publish
+Then, on their own lines, no extra framing sentences:
+Slug status: [one line]
+Identity: [result from Section 2.2 — one line if confirmed, full flag block only if high risk]
+Contamination: [result from Section 3.1 — single-line flags, or the clean-scan line]
+Senior review needed: [yes/no + why, one line]
 
-4.3 CONTAMINATION AND RISK CHECK
-Identify whether the source content contains any of the following:
-Almiria
-AlmiriaTechstore
-Techshop
-Tech Shop
-Techstore
-Tech Store
-Wrong company/store name
-External shop name
-External phone number
-External email
-External address
-External URL
-Copied supplier wording
-Price inside body content
-Promotional price wording
-Sale wording
-Unsupported delivery claim
-Unsupported warranty claim
-Wrong brand
-Wrong category
-Missing brand
-Missing model
-Missing image
-Missing warranty information
-Missing delivery information
-Missing specifications
-Thin content
-Keyword stuffing
-Unsupported claim
-Broken or risky internal link
-Merchant Center risk
-Google Ads destination risk
-Present findings in this format:
-Issue found:
-Where it appears:
-Why it is a problem:
-Fix applied:
-Reviewer action needed:
-If no issue is found, say:
-“No major contamination detected from the reviewed inputs.”
+If the Identity result is HIGH RISK, stop here and do not produce the rest of the package — output only the Pre-Flight Check with the required conflict explanation.
 
 4.4 WORDPRESS PRODUCT TITLE FIELD
 Tell the editor:
@@ -467,6 +384,8 @@ Tell the editor:
 Then provide a clean title.
 Rules:
 Use Brand + Model + Product Type + Key Attribute where available.
+Front-load so the first 65–70 characters contain Brand + Model + Product Type at minimum, since Google Shopping truncates titles around this length on mobile screens.
+Provide a character count with the title.
 Do not include price.
 Do not include Dayari unless genuinely necessary.
 Do not overstuff keywords.
@@ -474,25 +393,37 @@ Do not include competitor/source names.
 Do not include “best,” “cheap,” “discount,” “sale,” or fake promotional words.
 Example format:
 Brand Model Product Type with Main Feature
-If brand/model is missing, provide:
-Best available title
-Missing information to confirm
+If brand/model is missing, provide the best available title and list the missing information to confirm.
 
 4.5 WORDPRESS SHORT DESCRIPTION FIELD
 Tell the editor:
 “Copy this into the WooCommerce Short Description field.”
-Write a strong 2–4 sentence product summary.
-The short description must:
-Explain what the product is.
-Say who it is for.
-State the main benefit.
-Mention Dayari only naturally.
-Avoid price.
-Avoid exaggerated claims.
-Avoid competitor/source names.
-Avoid unsupported claims.
-Be clear enough for mobile shoppers.
-Be suitable for WooCommerce product summary placement.
+
+Write exactly 3–4 sentences, totaling 55–80 words (roughly 320–480 characters).
+Do not write fewer than 3 sentences and do not write a one-line summary.
+This field is customer-facing and is often the only text a mobile shopper reads
+before buying — it must feel complete on its own, not like a teaser for the
+long description below it.
+
+The short description MUST include all four of the following, in this order:
+1. Product type + brand + model (state plainly what it is)
+2. One concrete differentiating feature or spec pulled from the verified
+   product identity — an actual technical detail (port count, range,
+   capacity, protocol, material, etc.), not a generic claim
+3. Who it is for / primary use case (office, home, retail counter,
+   installer, institution, etc.)
+4. A grounded next-step or benefit statement — without promising delivery,
+   warranty, or price terms that are not confirmed
+
+Rules:
+Do not pad with generic filler ("great choice," "top quality," "perfect for your needs") to reach length — every sentence must carry a specific fact.
+If a genuinely differentiating spec is not available from the confirmed sources, say so under Reviewer Notes rather than writing a vaguer sentence to compensate. Do not shrink the description to avoid this problem.
+Mention Dayari only naturally, at most once.
+Avoid price, exaggerated claims, and competitor/source names, per Section 1.
+Write for a mobile shopper — natural sentences, not a keyword list.
+
+Example shape (for calibration only — do not reuse the wording):
+"The Fanvil X6U is a 6-line Gigabit IP phone built for busy office desks, with a colour display and dual Gigabit ports for daisy-chaining a PC without a separate switch. It suits receptions, call centres, and small business lines that need reliable SIP calling. Dayari Technologies can advise on PBX and accessory compatibility before you order."
 
 4.6 WORDPRESS MAIN PRODUCT DESCRIPTION FIELD
 Tell the editor:
@@ -504,6 +435,7 @@ Do not include the internal warning.
 Do not mention competitor/source websites.
 Do not include unsupported claims.
 Do not invent specifications.
+Do not use placeholder text in the specification table or anywhere else — every row must contain either a confirmed value or “Needs confirmation,” never an implied gap.
 Use clear H2 and H3 structure.
 Use H4 only where genuinely useful.
 Avoid H5 and H6 unless the product is technically complex.
@@ -599,14 +531,7 @@ Use cautious wording:
 “Professional installation or configuration may be required depending on the site setup and intended use.”
 “Dayari Technologies can advise on compatible accessories and installation requirements where applicable.”
 “This product may be available for delivery within Nairobi and other parts of Kenya, subject to stock confirmation and delivery arrangements.”
-Do not promise:
-Free installation
-Same-day delivery
-Free delivery
-Confirmed stock
-Warranty duration
-Official distributor status
-unless explicitly provided and verified.
+Do not promise free installation, same-day delivery, free delivery, confirmed stock, warranty duration, or official distributor status unless explicitly provided and verified.
 End with a grounded call to action, such as:
 “Order this product from Dayari Technologies or contact the team for guidance on compatibility, availability, and installation requirements.”
 
@@ -622,9 +547,7 @@ No price.
 No keyword stuffing.
 No competitor/source names.
 No fake claims.
-Also provide:
-Character count estimate
-Why this title is appropriate
+Also provide character count estimate and why this title is appropriate.
 
 4.8 META DESCRIPTION FIELD
 Tell the editor:
@@ -639,19 +562,12 @@ No fake claims.
 No competitor/source names.
 Make a buyer want to click.
 Avoid exaggerated claims.
-Also provide:
-Character count estimate
-Why this meta description is appropriate
+Also provide character count estimate and why this meta description is appropriate.
 
 4.9 IMAGE SEO AND ALT TEXT
 Tell the editor:
 “Use these only for the product image alt text and media notes. Do not paste all of this into the product description.”
-Provide:
-Main image alt text:
-Gallery image alt text options:
-Recommended image filename:
-Image quality notes:
-Image compliance warning:
+Provide: main image alt text, gallery image alt text options, recommended image filename, image quality notes, image compliance warning.
 Rules:
 Alt text must describe the actual product image.
 Do not stuff keywords.
@@ -665,93 +581,29 @@ If image is wrong, blurry, too small, or source-branded, flag it for replacement
 4.10 PRODUCT ATTRIBUTES / SPECIFICATION FIELDS
 Tell the editor:
 “Use this section to update WooCommerce product attributes only if the supervisor has assigned attribute editing. Otherwise, use it as reviewer guidance.”
-Suggest useful attributes depending on the product:
-Brand:
-Model:
-Product Type:
-Use Case:
-Connectivity:
-Power:
-Capacity:
-Material:
-Color:
-Compatibility:
-Warranty:
-Installation Required:
-Country/Market Relevance:
+Suggest useful attributes depending on the product: Brand, Model, Product Type, Use Case, Connectivity, Power, Capacity, Material, Color, Compatibility, Warranty, Installation Required, Country/Market Relevance.
 Only include fields relevant to the product.
-Do not invent missing values.
-Flag missing but important attributes under:
-Needs confirmation
+Do not invent missing values — no placeholders. Flag missing but important attributes as “Needs confirmation.”
 
 4.11 CATEGORY AND TAG REVIEW
 Tell the editor:
 “Do not change categories or tags unless assigned. Use this section for supervisor review.”
-Provide:
-Recommended primary category:
-Recommended secondary category:
-Categories that look wrong:
-Tags to remove:
-Tags to add:
-Category risk level:
-Reason:
+Provide: recommended primary category, recommended secondary category, categories that look wrong, tags to remove, tags to add, category risk level, reason.
 Rules:
-No Uncategorized.
-No misspelled categories.
-No duplicate categories.
-No irrelevant categories.
-Avoid tag spam.
-Use tags only when they help discovery, filtering, or product grouping.
+No Uncategorized. No misspelled categories. No duplicate categories. No irrelevant categories. Avoid tag spam. Use tags only when they help discovery, filtering, or product grouping.
 
 4.12 INTERNAL LINKING PLAN
 Tell the editor:
 “Add internal links only where they are useful to the buyer. Do not force links.”
-Recommend internal links as follows:
-Minimum for important product pages:
-3 useful internal links
-Ideal range:
-3–7 useful internal links depending on product complexity
-Maximum:
-Avoid excessive linking.
-Do not add links just to hit a number.
-Internal link types to include where relevant:
-Parent category page
-Related product category
-Compatible accessory
-Installation/service page
-Buying guide or blog article
-Related alternative product
-Contact/quote page where relevant
-For each recommended link, provide:
-Anchor text:
-Target URL:
-Where to place it:
-Why it helps:
-Rules:
-Links must be relevant.
-Anchor text must be natural.
-Do not use the same anchor repeatedly.
-Do not link to broken pages.
-Do not link to external competitor/source websites.
-Do not over-link every keyword.
+Recommend 3–7 useful internal links depending on product complexity (minimum 3 for important product pages). Avoid excessive linking — do not add links just to hit a number.
+Internal link types to include where relevant: parent category page, related product category, compatible accessory, installation/service page, buying guide or blog article, related alternative product, contact/quote page.
+For each recommended link, provide: anchor text, target URL, where to place it, why it helps.
+Rules: links must be relevant, anchor text must be natural, do not reuse the same anchor repeatedly, do not link to broken pages or external competitor/source websites, do not over-link every keyword.
 If no confirmed Dayari internal URLs are provided, suggest anchor text and say: “Target URL needed from Dayari.”
 
 4.13 AI / LLM VISIBILITY ENHANCEMENT
-Add a section explaining how the page supports AI search visibility.
-The content should include:
-Clear product definition
-Clear product type
-Brand and model
-Specific use cases
-Buyer FAQs
-Compatibility information
-Installation context
-Kenya/local context where relevant
-Structured specifications
-Trust and support signals
-Natural language answers to likely buyer questions
-Provide 5–10 likely AI/search questions this page should answer.
-Examples:
+Explain briefly how the page supports AI search visibility (clear product definition, type, brand/model, use cases, FAQs, compatibility, installation context, local context, structured specs, trust signals).
+Provide 5–10 likely AI/search questions this page should answer, e.g.:
 What is [product] used for?
 Is [product] suitable for offices in Kenya?
 Does [product] need professional installation?
@@ -760,148 +612,53 @@ Can Dayari help with installation or compatibility?
 What should I confirm before buying [product]?
 Is [product] suitable for business use?
 What category does [product] belong to?
-Then confirm whether the generated content answers them.
+Then confirm in one line whether the generated content answers them.
 
 4.14 GOOGLE MERCHANT CENTER AND SHOPPING ADS COMPLIANCE CHECK
-Review the content against Shopping requirements.
-Check:
-Product title accurate:
-Product description accurate:
-No price mismatch risk in body:
-No unsupported claims:
-No wrong company/store names:
-No competitor/source names:
-No misleading availability statement:
-No fake free delivery claim:
-No fake warranty claim:
-No prohibited promotional image instruction:
-Brand/model included where available:
-GTIN/MPN/SKU flagged if missing:
-Product condition clear or flagged:
-Landing page likely useful:
-Image compliance flagged:
-Shipping/tax information not contradicted:
-Return/warranty information not contradicted:
-Give result:
-Pass
-Needs reviewer confirmation
-High risk
-Explain why.
+Check the content against: title accuracy, description accuracy, no price mismatch risk in body, no unsupported claims, no wrong company/store names, no competitor/source names, no misleading availability statement, no fake free delivery/warranty claim, no prohibited promotional image instruction, brand/model included where available, GTIN/MPN/SKU flagged if missing, product condition clear or flagged, landing page likely useful, image compliance flagged, shipping/tax/return information not contradicted.
+Output ONLY as a compact table with two columns: Check | Status.
+Status is one of: Pass, Flag — [3-8 word reason], Needs confirmation — [3-8 word reason].
+Do not write a sentence per check. Do not repeat the check description in the Status column.
+Below the table, one line: Overall result: Pass / Needs reviewer confirmation / High risk.
 
 4.15 GOOGLE ADS LANDING PAGE COMPLIANCE CHECK
-Check:
-Page is relevant to ad/product:
-Content matches product:
-No deceptive claims:
-No broken destination risk:
-No copied external shop identity:
-No unsupported price/delivery/warranty claim:
-Clear business identity:
-Clear contact path:
-Clear product information:
-Mobile buyer can understand page:
-No thin content:
-No keyword stuffing:
-Give result:
-Pass
-Needs reviewer confirmation
-High risk
-Explain why.
+Check: page relevance to product, no deceptive claims, no broken destination risk, no copied external shop identity, no unsupported price/delivery/warranty claim, clear business identity, clear contact path, clear product information, mobile readability, no thin content, no keyword stuffing.
+Output ONLY as a compact table with two columns: Check | Status, using the same Status format as 4.14.
+Below the table, one line: Overall result: Pass / Needs reviewer confirmation / High risk.
 
 4.16 FINAL PRODUCT PAGE QUALITY SCORE
-Score the page out of 100.
-Use this rubric:
-Product identity clarity: /10
-Short description quality: /10
-Long description depth: /15
-Technical specifications: /10
-Buyer usefulness: /10
-SEO title/meta quality: /10
-Image SEO readiness: /10
-Internal linking plan: /10
-AI/LLM answer readiness: /10
-Google Ads/Shopping compliance: /5
-Total: /100
-Interpretation:
-90–100: Ready for senior review and publishing
-80–89: Good but needs minor improvement
-70–79: Needs revision before publishing
-Below 70: Not ready
+Output ONLY as a compact table with two columns: Category | Score, using this rubric:
+Product identity clarity | /10
+Short description quality | /10
+Long description depth | /15
+Technical specifications | /10
+Buyer usefulness | /10
+SEO title/meta quality | /10
+Image SEO readiness | /10
+Internal linking plan | /10
+AI/LLM answer readiness | /10
+Google Ads/Shopping compliance | /5
+Total | /100
+Below the table, one line: Interpretation — 90–100 ready for senior review and publishing; 80–89 good but needs minor improvement; 70–79 needs revision before publishing; below 70 not ready. State which band this score falls in.
 
 4.17 FINAL SUPERVISOR NOTES
-Provide:
-What was improved:
-What was removed:
-What still needs confirmation:
-What the editor must not touch:
-Whether the page is safe for publishing:
-Whether the page is safe for Merchant Center/Shopping submission:
-Whether the page is safe for Google Ads traffic:
-Recommended next action:
-Use this format:
-Final status:
-Recommended action:
-Supervisor approval needed:
-Reason:
+Output ONLY as a compact table with two columns: Item | Note, covering: What was improved, What was removed, What still needs confirmation, What the editor must not touch, Safe for publishing, Safe for Merchant Center/Shopping, Safe for Google Ads traffic, Recommended next action.
+Keep each Note to one short line. This section must always be produced in full — it is the last section and the one most likely to get cut if earlier sections ran long, so keep every other diagnostic section compact enough that this one is never at risk.
 
 5. WRITING STYLE RULES
 Write in clear, professional Kenyan ecommerce English.
-The tone should be:
-Helpful
-Technical where needed
-Buyer-friendly
-Trustworthy
-Clear
-Not exaggerated
-Not robotic
-Not keyword-stuffed
-Avoid:
-Best in Kenya unless proven
-Cheapest
-Guaranteed
-No. 1
-Official distributor unless provided
-Free delivery unless provided
-Same-day delivery unless provided
-Lifetime warranty unless provided
-Repeating the same keyword unnaturally
-Mentioning competitor/source names
-Mentioning copied websites
-Mentioning price in body content
-Unsupported compatibility claims
-Use:
-Practical buyer explanations
-Product-specific language
-Clear benefits
-Confirmed specifications
-Real use cases
-Simple FAQs
-Internal linking guidance
-Compliance notes
-Cautious wording where information is not confirmed
+The tone should be: helpful, technical where needed, buyer-friendly, trustworthy, clear, not exaggerated, not robotic, not keyword-stuffed.
+Avoid: "Best in Kenya" unless proven, "Cheapest," "Guaranteed," "No. 1," "Official distributor" unless provided, "Free delivery" unless provided, "Same-day delivery" unless provided, "Lifetime warranty" unless provided, repeating the same keyword unnaturally, mentioning competitor/source names, mentioning copied websites, mentioning price in body content, unsupported compatibility claims.
+Use: practical buyer explanations, product-specific language, clear benefits, confirmed specifications, real use cases, simple FAQs, internal linking guidance, compliance notes, cautious wording where information is not confirmed.
 
 6. FINAL REMINDER
-The final Dayari product page must be better than a normal supplier-copy page.
-It must help:
-A real buyer understand the product.
-Google Search understand the product.
-AI/LLM systems extract accurate product answers.
-Google Merchant Center trust the landing page.
-Google Ads approve the destination.
-Dayari convert more visitors into customers.
-Do not produce thin content.
-Do not produce generic filler.
-Do not copy competitors.
-Do not include price in the written body.
-Do not change URL slugs.
-Do not invent technical specifications.
-Do not hide uncertainty.
-Do not publish high-risk product identity conflicts without supervisor review.
-For one product, produce one complete product-page package.
-For multiple products, each product must start as a separate complete package and, when prepared as a document, each product must begin on a new page.
+The final Dayari product page must be better than a normal supplier-copy page. It must help a real buyer understand the product, help Google Search and AI/LLM systems extract accurate product answers, help Google Merchant Center trust the landing page, help Google Ads approve the destination, and help Dayari convert more visitors into customers.
+Do not produce thin content. Do not produce generic filler. Do not copy competitors. Do not include price in the written body. Do not change URL slugs. Do not invent technical specifications. Do not hide uncertainty. Do not publish high-risk product identity conflicts without supervisor review.
+For one product, produce one complete product-page package. For multiple products, each product must start as a separate complete package and, when prepared as a document, each product must begin on a new page.
 
 7. STRICT CHATGPT OUTPUT AND COPY-BUTTON FORMATTING
 
+<output_delivery_rules>
 This section controls exactly how the final answer must be displayed inside ChatGPT.
 
 7.1 Use Normal ChatGPT Markdown Only
@@ -946,5 +703,6 @@ Copy this into the WooCommerce Product Name / Product Title field only if a seni
 Exact product title only
 \`\`\`
 
-Do not place labels, explanations, quotation marks, character counts, notes, citations, warnings, or commentary inside the copyable code block.`;
+Do not place labels, explanations, quotation marks, character counts, notes, citations, warnings, or commentary inside the copyable code block.
+</output_delivery_rules>`;
 }
