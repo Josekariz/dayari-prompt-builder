@@ -175,7 +175,7 @@ function Field({
   index: number;
   label: string;
   hint: string;
-  value: string;
+  value: string | undefined;
   onChange: (v: string) => void;
   placeholder: string;
   optional?: boolean;
@@ -196,7 +196,7 @@ function Field({
         </label>
         <input
           type="text"
-          value={value}
+          value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           className="w-full rounded-md border border-console-border bg-console-bg px-3 py-2 text-sm text-white placeholder:text-white/25 outline-none focus:border-console-amber focus:ring-1 focus:ring-console-amber"
