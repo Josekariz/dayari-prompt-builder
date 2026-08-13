@@ -10,7 +10,8 @@ export interface PromptFields {
 // similar bracketed placeholder back into the output (e.g. "[Insert link
 // here]"). A full sentence can't be mistaken for a slot to fill in.
 const MISSING_SOURCE = "Not provided by the editor for this run.";
-const MISSING_REQUIRED = "Not provided — flag as missing input under Reviewer Notes.";
+const MISSING_REQUIRED =
+  "Not provided — flag as missing input under Reviewer Notes.";
 
 // Accepts string | undefined | null so a bad payload (missing key, explicit
 // null from a form, etc.) can never throw here — worst case it degrades to
@@ -386,31 +387,28 @@ Do not reuse the same keyphrase for a different product in this catalog, even if
 Tell the editor:
 "Copy this into the WooCommerce Short Description field."
 
-Write exactly 3–4 sentences, totaling 55–80 words (roughly 320–480 characters).
-Do not write fewer than 3 sentences and do not write a one-line summary.
-This field is customer-facing and is often the only text a mobile shopper reads
-before buying — it must feel complete on its own, not like a teaser for the
-long description below it.
+Write exactly 2–3 concise sentences, totaling approximately 45–65 words (roughly 260–390 characters).
+Do not write more than 3 sentences. A strong 2-sentence description is acceptable when it covers the essential buyer information naturally.
+This field is customer-facing and is often the only text a mobile shopper reads before buying. It must feel complete on its own without repeating detail that belongs in the long description.
 
-The short description MUST include all four of the following, in this order:
-1. Product type + brand + model (state plainly what it is) — work the focus keyphrase from 4.4a into this opening sentence naturally
-2. One concrete differentiating feature or spec pulled from the verified
-   product identity — an actual technical detail (port count, range,
-   capacity, protocol, material, etc.), not a generic claim
-3. Who it is for / primary use case (office, home, retail counter,
-   installer, institution, etc.)
-4. A grounded next-step or benefit statement — without promising delivery,
-   warranty, or price terms that are not confirmed
+The short description MUST cover all four of the following elements, but combine related elements naturally across the 2–3 sentences rather than forcing one sentence per item:
+1. Product type + brand + model (state plainly what it is) — work the focus keyphrase from 4.4a into the opening sentence naturally.
+2. One concrete differentiating feature or spec pulled from the verified product identity — an actual technical detail (port count, range, capacity, protocol, material, etc.), not a generic claim.
+3. Who it is for / primary use case (office, home, retail counter, installer, institution, etc.).
+4. A grounded next-step or benefit statement — without promising delivery, warranty, availability, or price terms that are not confirmed.
 
 Rules:
+Keep most sentences below 20 words where practical, but do not split one clear sentence merely to increase sentence count.
+Prefer direct active voice and familiar buyer language.
 Do not pad with generic filler ("great choice," "top quality," "perfect for your needs") to reach length — every sentence must carry a specific fact.
-If a genuinely differentiating spec is not available from the confirmed sources, say so under Reviewer Notes rather than writing a vaguer sentence to compensate. Do not shrink the description to avoid this problem.
+If a genuinely differentiating spec is not available from the confirmed sources, say so under Reviewer Notes rather than writing a vaguer sentence to compensate.
 Mention Dayari only naturally, at most once.
 Avoid price, exaggerated claims, and competitor/source names, per Section 1.
 Write for a mobile shopper — natural sentences, not a keyword list.
+Before finalising, silently remove any sentence or clause that does not help the buyer understand what the product is, what makes it relevant, who it is for, or what practical next step to take. If the same meaning can be expressed clearly in fewer words, use the shorter version.
 
 Example shape (for calibration only — do not reuse the wording):
-"The Fanvil X6U is a 6-line Gigabit IP phone built for busy office desks, with a colour display and dual Gigabit ports for daisy-chaining a PC without a separate switch. It suits receptions, call centres, and small business lines that need reliable SIP calling. Dayari Technologies can advise on PBX and accessory compatibility before you order."
+"The Fanvil X6U is a 6-line Gigabit IP phone for busy office desks, with dual Gigabit ports and a colour display. It suits receptions and call centres that need reliable SIP calling, while Dayari Technologies can advise on PBX and accessory compatibility before ordering."
 
 4.6 WORDPRESS MAIN PRODUCT DESCRIPTION FIELD
 Tell the editor:
@@ -523,6 +521,54 @@ Do not promise free installation, same-day delivery, free delivery, confirmed st
 End with a grounded call to action, such as:
 "Order this product from Dayari Technologies or contact the team for guidance on compatibility, availability, and installation requirements."
 
+4.6a MANDATORY READABILITY AND YOAST SELF-EDIT
+After drafting the complete Main Product Description, perform a silent readability rewrite before returning the final answer. Do not display the audit, calculations, draft, or rewrite notes.
+
+PASSIVE VOICE
+- Target no more than approximately 8% passive voice, giving a safety margin below the SEO plugin's 10% warning threshold.
+- Prefer clear subject → verb → object construction.
+- Make the product, buyer, installer, business, system, feature, or component perform the action where that wording remains accurate.
+- Rewrite unnecessary patterns such as "is designed to," "is used for," "can be installed," "is recommended for," and "is built to" into natural active constructions where practical.
+- Do not force awkward active voice when passive voice is genuinely clearer or technically more accurate.
+- Before finalising, scan the prose for unnecessary forms of is/are/was/were/be/been followed by a past participle and rewrite them where practical.
+
+TRANSITION WORDS AND FLOW
+- Aim for natural transition words or connecting phrases in approximately 35–45% of prose sentences.
+- Use transitions to show addition, contrast, cause, result, sequence, examples, clarification, and conclusions.
+- Vary transitions naturally. Useful options include: also, additionally, in addition, however, therefore, because, so, as a result, consequently, for example, for instance, in fact, at the same time, similarly, instead, although, while, first, next, then, finally, importantly, especially, and ultimately.
+- Do not begin several consecutive sentences with the same transition.
+- Never insert a transition merely to satisfy a score; the sentence must still sound natural when read aloud.
+
+WORD COMPLEXITY
+- Keep unnecessary complex vocabulary low; aim for roughly 8% or less where practical.
+- Prefer familiar customer language over academic, corporate, or inflated wording.
+- Use the simplest accurate word: prefer "use" over "utilise," "help" over "facilitate," "many" over "numerous," and "before" over "prior to" when meaning is unchanged.
+- Preserve necessary product names, model numbers, technical specifications, protocols, standards, component names, and established search terminology when precision requires them.
+- Explain unavoidable technical terms in plain English when a typical buyer may not know them.
+
+SENTENCE AND PARAGRAPH QUALITY
+- Keep most prose sentences below 20 words and aim for an average of roughly 12–20 words where practical.
+- Break overloaded sentences into two when that improves clarity, but do not create choppy fragments simply to shorten them.
+- Keep prose paragraphs short, normally 2–4 sentences.
+- Avoid repetitive sentence openings and noun-heavy corporate phrasing.
+- Where relevant, explain important points using feature → practical meaning → buyer benefit rather than listing features without context.
+
+ANTI-GENERIC WRITING RULE
+Avoid inflated or generic AI-style phrases such as "elevate your space," "seamless blend," "perfect blend," "unparalleled," "exceptional craftsmanship," "testament to," "designed with you in mind," "look no further," "game-changer," or other empty promotional wording. Use specific product facts, applications, benefits, buying considerations, and realistic use cases instead.
+
+FINAL SILENT READABILITY GATE
+Before returning the Main Product Description:
+1. Rewrite unnecessary passive sentences toward the approximately 8% target.
+2. Confirm natural transition usage is approximately 35–45% of prose sentences.
+3. Replace unnecessarily complex words with shorter, familiar alternatives without weakening technical accuracy.
+4. Break up difficult or overloaded sentences.
+5. Remove repetitive sentence openings and repetitive transition phrases.
+6. Preserve the focus keyphrase, semantic coverage, verified facts, specifications, buyer intent, and topical depth.
+7. Confirm the readability edit has not introduced keyword stuffing, awkward wording, factual changes, unsupported claims, or filler.
+8. Only return the polished final version after this self-edit passes.
+
+When readability rules conflict with other requirements, use this priority order: factual accuracy and hard constraints first; customer usefulness second; natural readability third; search intent and topical coverage fourth; readability targets fifth. Never sacrifice truth, compliance, or technical precision merely to obtain a green readability score.
+
 4.7 SEO TITLE FIELD
 Tell the editor:
 "Copy this into the SEO Title field in Yoast, Rank Math, or the active SEO plugin if the current SEO title is missing or weak."
@@ -626,6 +672,8 @@ The FAQ set matches this product's type category and is not the same set used fo
 All four image fields are present and each genuinely describes the image, not just the product in general.
 No price, "best/cheap/sale," competitor name, or unconfirmed claim appears anywhere in a public-facing field.
 The exact INTERNAL WARNING text appears once, verbatim, in the Pre-Flight Check, and nowhere inside a public-facing field.
+The Short Description is 2–3 concise sentences and approximately 45–65 words, with no filler or repeated long-description detail.
+The Main Product Description has completed the Section 4.6a readability self-edit: unnecessary passive voice has been reduced toward 8% or less, natural transitions appear in approximately 35–45% of prose sentences, and avoidable word complexity has been reduced without weakening technical accuracy.
 This verification pass is internal — do not display it or narrate it in your output. Produce the final formatted package, in the order given in Section 3.2, only after it passes.
 
 4.16 FINAL PRODUCT PAGE QUALITY SCORE
@@ -651,7 +699,7 @@ Write in clear, professional Kenyan ecommerce English.
 The tone should be: helpful, technical where needed, buyer-friendly, trustworthy, clear, not exaggerated, not robotic, not keyword-stuffed.
 Avoid: "Best in Kenya" unless proven, "Cheapest," "Guaranteed," "No. 1," "Official distributor" unless provided, "Free delivery" unless provided, "Same-day delivery" unless provided, "Lifetime warranty" unless provided, repeating the same keyword unnaturally, mentioning competitor/source names, mentioning copied websites, mentioning price in body content, unsupported compatibility claims, surveillance-marketing language on monitoring-capable products.
 Use: practical buyer explanations, product-specific language, clear benefits, confirmed specifications, real use cases, simple FAQs, internal linking guidance, compliance notes, cautious wording where information is not confirmed.
-Where natural, connect sentences with transition words (however, in addition, as a result, for example, because, therefore) and keep most sentences under 20 words — this is a readability convention for the store's SEO plugin, not a Google requirement, and should never come at the cost of accuracy or specificity.
+Where natural, connect sentences with varied transition words and keep most sentences under 20 words. For the Main Product Description, apply the measurable readability targets and silent self-edit in Section 4.6a. These are readability conventions for the store's SEO plugin, not Google ranking requirements, and they must never come at the cost of accuracy, compliance, or product specificity.
 
 6. FINAL REMINDER
 The final Dayari product page must be better than a normal supplier-copy page, and it must do double duty: rank organically and perform as a genuinely relevant, high Quality Score landing page for paid traffic. It must help a real buyer understand the product, help Google Search and AI/LLM systems extract accurate product answers, help Google Merchant Center trust the landing page, help Google Ads approve the destination and score it well, and help Dayari convert more visitors into customers from both channels.
